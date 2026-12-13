@@ -1,6 +1,6 @@
 """A8 deterministic *risk screening* of edits, not semantic equivalence.
 
-Rules 2.5 (Core 0.8.3) separate two severities:
+Rules 2.6 (Core 0.9.0) separate two severities:
 
 * ``blocker`` — a detected protected fact changed (amounts, numbers written in
   digits or words, codes, dates, weekdays/months, names, links, polarity or
@@ -23,9 +23,10 @@ from functools import lru_cache
 
 from . import __version__
 from .equivalence import date_key
+from .meaning import changes as meaning_changes
 from .modality import MAY, MUST, changes as modality_changes
 
-VERSION = "a8-rules-2.5"
+VERSION = "a8-rules-2.6"
 NUM = r"(?:\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,]\d+)?"
 URL = re.compile(r"(?i)(?<!\w)(?:https?://|www\.)[^\s<>\"'«»]+")
 EMAIL = re.compile(r"(?iu)(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zа-яё]{2,}")
@@ -806,7 +807,7 @@ def check(before: str, after: str, terms: tuple[str, ...] = ()) -> dict:
             if all(canonical_left[kind] == canonical_right[kind] for kind in _NUMERIC_KINDS):
                 equivalent_numeric = {kind for kind in (*_NUMERIC_KINDS, "binding", "commercial_term")
                                       if canonical_left[kind] == canonical_right[kind]}
-    findings = []
+    findings = meaning_changes(before, after)
     modal_removed, modal_added, modal_severity = modality_changes(before, after)
     known_names = {stem(w) for w in WORD.findall(before) if w[0].isupper()}
     for kind in CATEGORIES:

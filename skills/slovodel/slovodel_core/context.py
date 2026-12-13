@@ -50,6 +50,11 @@ def review(before, after, document, findings):
         if finding['severity'] != 'blocker':
             continue
         kind = finding['kind']
+        # Local edit relations are not inventory entries. Supplied metadata
+        # cannot establish that a changed condition or promise is equivalent.
+        if kind not in left:
+            unresolved.append(kind)
+            continue
         additions = right[kind] - left[kind]
         if (cited and kind in ('number', 'binding') and left[kind] == right[kind]
                 and all(left[k] == right[k] for k in fg._NUMERIC_KINDS)):
