@@ -18,6 +18,7 @@ def execute(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--mode", required=True, choices=MODES)
     parser.add_argument("--input", help="Source for audit; finished draft for create.")
+    parser.add_argument("--brief", help="Source facts only, for create (omit style and length instructions).")
     parser.add_argument("--before", help="Original version for rewrite/compare.")
     parser.add_argument("--after", help="Externally edited/second version.")
     parser.add_argument("--protected-file", help="Mandatory phrases, one per line.")
@@ -28,6 +29,8 @@ def execute(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", help="Create new JSON file, no overwrite.")
     opts = parser.parse_args(argv)
     single = opts.mode in ("audit", "create")
+    if opts.brief is not None and (not opts.brief or opts.mode != "create"):
+        parser.error("--brief requires create mode and a file")
     if (single and (not opts.input or opts.before or opts.after or
                     opts.protected_file or opts.context_file)) or (
         not single and (opts.input or not opts.before or not opts.after)
@@ -52,7 +55,8 @@ def execute(argv: list[str] | None = None) -> int:
         bef = read_text(opts.before) if not single else None
         aft = read_text(opts.after) if not single else None
         document = build(
-            opts.mode, input_doc=inp, before_doc=bef, after_doc=aft,
+            opts.mode, brief_doc=read_text(opts.brief) if opts.brief else None,
+            input_doc=inp, before_doc=bef, after_doc=aft,
             reference=reference, morphology=morphology,
             morphology_reason=morphology_reason, protected_terms=terms,
             context_doc=read_text(opts.context_file) if opts.context_file else None

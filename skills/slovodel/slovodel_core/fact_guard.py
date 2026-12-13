@@ -1,6 +1,6 @@
 """A8 deterministic *risk screening* of edits, not semantic equivalence.
 
-Rules 2.6 (Core 0.9.0) separate two severities:
+Rules 2.7 (Core 0.10.0) separate two severities:
 
 * ``blocker`` — a detected protected fact changed (amounts, numbers written in
   digits or words, codes, dates, weekdays/months, names, links, polarity or
@@ -24,9 +24,10 @@ from functools import lru_cache
 from . import __version__
 from .equivalence import date_key
 from .meaning import changes as meaning_changes
+from .relations import changes as relation_changes
 from .modality import MAY, MUST, changes as modality_changes
 
-VERSION = "a8-rules-2.6"
+VERSION = "a8-rules-2.7"
 NUM = r"(?:\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,]\d+)?"
 URL = re.compile(r"(?i)(?<!\w)(?:https?://|www\.)[^\s<>\"'«»]+")
 EMAIL = re.compile(r"(?iu)(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zа-яё]{2,}")
@@ -84,8 +85,12 @@ ORG = re.compile(
     r"(?iu)(?<!\w)(?:ООО|АО|ПАО|НКО)\s*[«\"][^»\"\n]{1,100}[»\"]"
 )
 PERSON = re.compile(
+    # Do not consume a sentence-initial role label as the first half of a
+    # following two-word name. Nothing is removed from the original text.
+    r"(?!(?:Работа|Автор|Доклад|Текст|Снимок|Проект|Слова|Фото|Письмо|Статья|Книга|Рисунок)"
+    r"[ \t]+[А-ЯЁ][а-яё]{1,30}[ \t]+[А-ЯЁ][а-яё]{1,30}(?!\w))"
     # Same line only: a UI label line and a button line are not a full name.
-    r"(?u)(?<!\w)[А-ЯЁ][а-яё]{1,30}[ \t]+[А-ЯЁ][а-яё]{1,30}(?!\w)"
+    r"(?<!\w)[А-ЯЁ][а-яё]{1,30}[ \t]+[А-ЯЁ][а-яё]{1,30}(?!\w)"
 )
 # Lexical conditions and scope words: a paraphrase is common, so REVIEW only.
 CONDITION = re.compile(
@@ -112,6 +117,12 @@ _PRICE_BOUND = re.compile(
 _RATE = re.compile(
     r"(?iu)^\s*(?:в|за|/)\s*(час(?:а|ов)?|день|дня|дней|сутки|суток|"
     r"недел[а-яё]*|месяц[а-яё]*|год(?:а|ов)?)(?!\w)"
+)
+# A fronted rate can precede a verb and one amount. Never carry it
+# across a clause boundary or assign a preceding amount's suffix twice.
+_LEADING_RATE = re.compile(
+    r"(?iu)(?:^|[,:;])\s*(?:в|за)\s+(час|день|сутки|неделю|месяц|год)"
+    r"(?:[ \t]+[а-яё-]+){0,5}[\s:—–-]*$"
 )
 _PAYMENT_ROLE = re.compile(r"(?iu)(?<!\w)(предоплат[а-яё]*|аванс[а-яё]*|скидк[а-яё]*|залог[а-яё]*)(?!\w)")
 _COMMERCIAL_LOOP_CUE = re.compile(
@@ -422,6 +433,8 @@ def _commercial_facts(text: str) -> Counter:
             if regex is QUANTITY:
                 continue
             rate = _RATE.match(text[match.end():match.end() + 40])
+            if rate is None:
+                rate = _LEADING_RATE.search(prior)
             if rate:
                 word = rate.group(1).casefold()
                 period = ("month" if word.startswith("месяц") else
@@ -776,6 +789,18 @@ def _binding_changed(old: Counter, new: Counter) -> tuple[int, int]:
     return removed, added
 
 
+_REPEATED_RUB = re.compile(
+    r"(?iu)(?P<base>\b\d[\d ]{0,16}\s*(?:рублей|рубля|₽))"
+    r"(?P<gap>[^\d.!?;₽$€%\n]{0,65}?\b(?:до|от)\s+)"
+    r"(?P<amount>\d{1,3}(?: \d{3})+|\d{4,9})(?=\s*(?:[,;.!?]|$))"
+)
+
+
+def _shared_rubles(text: str) -> str:
+    """Candidate reading only: 45 000 рублей, затем до 65 000[ рублей]."""
+    return _REPEATED_RUB.sub(r"\g<base>\g<gap>\g<amount> рублей", text)
+
+
 def check(before: str, after: str, terms: tuple[str, ...] = ()) -> dict:
     original_before, original_after = before, after
     before, before_changes = _comparison_glyphs(original_before, original_after)
@@ -807,7 +832,32 @@ def check(before: str, after: str, terms: tuple[str, ...] = ()) -> dict:
             if all(canonical_left[kind] == canonical_right[kind] for kind in _NUMERIC_KINDS):
                 equivalent_numeric = {kind for kind in (*_NUMERIC_KINDS, "binding", "commercial_term")
                                       if canonical_left[kind] == canonical_right[kind]}
+    implicit = set()
+    if left['number_word'] != right['number_word']:
+        # A redundant explanation of a stated disjunction can be folded into
+        # «достаточно ... или ...». An actual count still blocks by default.
+        def choice_emphasis(s):
+            s = normalize(s).casefold()
+            if (re.search(r"\b(?:или|либо)\b", s)
+                    and re.search(r"\b(?:достаточно|хватит|одного\s+из\s+них)\b", s)):
+                return re.sub(r"\bодного\s+из\s+них\s+(?:хватит|достаточно)\b", "", s)
+            return s
+        if all(re.search(r"(?iu)\b(?:или|либо)\b",s) for s in (before,after)):
+            a,b = choice_emphasis(before),choice_emphasis(after)
+            if (a!=normalize(before).casefold() or b!=normalize(after).casefold()):
+                if inventory(a)["number_word"]==inventory(b)["number_word"]:
+                    implicit.add("number_word")
+    # Adding an implied currency remains an editorial question. Only
+    # downgrade the exact counters reconciled under that interpretation.
+    if left['money'] != right['money'] and left['number'] != right['number']:
+        expanded = _shared_rubles(normalize(before))
+        if expanded != normalize(before):
+            inferred = inventory(expanded, (), seeds, base)
+            if all(inferred[k] == right[k] for k in _NUMERIC_KINDS):
+                implicit |= {k for k in ('number', 'money', 'commercial_term', 'binding')
+                            if inferred[k] == right[k]}
     findings = meaning_changes(before, after)
+    findings.extend(relation_changes(before, after, stem))
     modal_removed, modal_added, modal_severity = modality_changes(before, after)
     known_names = {stem(w) for w in WORD.findall(before) if w[0].isupper()}
     for kind in CATEGORIES:
@@ -830,7 +880,7 @@ def check(before: str, after: str, terms: tuple[str, ...] = ()) -> dict:
         if missing or added:
             findings.append({
                 "kind": kind,
-                "severity": (modal_severity if kind == 'modality' else REVIEW if kind == 'proper_name' and not missing
+                "severity": (REVIEW if kind in implicit else modal_severity if kind == 'modality' else REVIEW if kind == 'proper_name' and not missing
                              and set(new - old) <= known_names else SEVERITY[kind]),
                 "before_count": before_count,
                 "after_count": after_count,
