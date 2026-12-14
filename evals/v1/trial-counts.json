@@ -1,0 +1,250 @@
+{
+  "series": {
+    "plain_a": {
+      "sha256": "6fa0e2c69b50eb29bdca2ee399afcccf6f2dcaea96cdd004f22ae1c65d4cec8e",
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 46,
+        "specific": 88
+      },
+      "issues": []
+    },
+    "plain_b": {
+      "sha256": "ac1a76419a4c02be7babeeedb33bfda03cafe9f0d6a8f3b01a1b2873eea438b1",
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 46,
+        "specific": 88
+      },
+      "issues": []
+    },
+    "guide_a": {
+      "sha256": "fb56de81c4e71a53fc803407fb412f6fe0e516f524d796821d6b47434d019fb3",
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 42,
+        "specific": 85
+      },
+      "issues": []
+    },
+    "guide_b": {
+      "sha256": "63120b6c1a66f8429f276ecfbafdc9ad797f90fb19a5f223505b7074b34c545e",
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 45,
+        "specific": 87
+      },
+      "issues": []
+    },
+    "full_a": {
+      "sha256": "2f328676fac74b464a4976b9c86725dd1db388c53f59f763c7e39ba1d5e38a38",
+      "draft": "98ee37355fdd0a146f2af8af6063e84c3b60944167080124e19cc24bd32ace1c",
+      "draft_block": 37,
+      "changes": 60,
+      "own_block": 30,
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 30,
+        "specific": 78
+      },
+      "issues": []
+    },
+    "full_b": {
+      "sha256": "0aff9f82f57d8a6ece3ccaf68f9eee3e918b1bab66c18cd8038be2a72567ef2f",
+      "draft": "c5e0a89c4f4c13042236f20b3b12b9bdf00002819fb2e97ade381756d3153abc",
+      "draft_block": 35,
+      "changes": 39,
+      "own_block": 33,
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 33,
+        "specific": 81
+      },
+      "issues": []
+    },
+    "candidate_a": {
+      "sha256": "2cc27b561c1b0b1e5d7819b8587bdde960235c9d9235ae6c1e0e9d1620316b2e",
+      "draft": "863770ab162ce0f8e5674e0cb2db48732cc0fc7ad4590204922eb9ec089233cb",
+      "draft_block": 35,
+      "changes": 50,
+      "own_block": 29,
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 29,
+        "specific": 78
+      },
+      "issues": []
+    },
+    "candidate_b": {
+      "sha256": "b3b577872e8c1500ca54f7e1b1e2f51860611955fc760c71d6abafdd401be038",
+      "draft": "a7404a3db0ad543e6ea334745326d66f28e7be6a11f312e81336f42beb4cba15",
+      "draft_block": 39,
+      "changes": 52,
+      "own_block": 33,
+      "metrics": {
+        "limit": 0,
+        "required": 0,
+        "forbid": 0,
+        "unchanged": 0,
+        "block": 33,
+        "specific": 83
+      },
+      "issues": []
+    }
+  },
+  "by_group": {
+    "ad": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 24
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 22
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 13
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 9
+      }
+    },
+    "social": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 17
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 12
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 5
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 9
+      }
+    },
+    "article": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 21
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 23
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 21
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 21
+      }
+    },
+    "voice": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 9
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 9
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 7
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 6
+      }
+    },
+    "speech": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 19
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 19
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 15
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 15
+      }
+    },
+    "proof": {
+      "plain": {
+        "texts": 40,
+        "flag": 0,
+        "block": 2
+      },
+      "guide": {
+        "texts": 40,
+        "flag": 0,
+        "block": 2
+      },
+      "full": {
+        "texts": 40,
+        "flag": 0,
+        "block": 2
+      },
+      "candidate": {
+        "texts": 40,
+        "flag": 0,
+        "block": 2
+      }
+    }
+  }
+}
