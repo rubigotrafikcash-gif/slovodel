@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rubigotrafikcash-gif/slovodel/blob/main/schemas/fact-guard.schema.json",
-  "title": "Slovodel protected facts A8 report v2",
-  "description": "Rules 2.7: heuristic findings and comparison normalization, never semantic equivalence.",
+  "title": "Slovodel protected facts A8 report v3",
+  "description": "Rules 3.0: heuristic findings and comparison normalization, never semantic equivalence.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
   ],
   "properties": {
     "guard_version": {
-      "const": "a8-rules-2.7"
+      "const": "a8-rules-3.0"
     },
     "tool_version": {
       "type": "string",
@@ -120,7 +120,19 @@
               "scope_limit",
               "time_order",
               "billing_unit",
-              "threshold"
+              "threshold",
+              "boundary",
+              "commitment",
+              "causal_link",
+              "case_role",
+              "evidence_type",
+              "negation_scope",
+              "quoted_text",
+              "ratio_base",
+              "reading",
+              "term_binding",
+              "time_origin",
+              "unit_scope"
             ]
           },
           "severity": {
