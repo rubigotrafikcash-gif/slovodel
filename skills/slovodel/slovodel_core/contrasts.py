@@ -133,7 +133,11 @@ def findings(before,after):
     quotes = [Counter(re.findall(r"«([^«»\n]{1,512})»", s)) for s in (before,after)]
     if quotes[0] and quotes[0]-quotes[1]:
         flags.add("quoted_text")
-    return [dict(kind=k,severity="review",before_count=1,after_count=1,
+    l,r = [_LINK.sub(" ",t.replace("ё","е")) for t in (a,b)]
+    flags.update(_opposed(l,r))
+    hard=set(_conflicts(l,r))
+    flags.update(hard)
+    return [dict(kind=k,severity="blocker" if k in hard else "review",before_count=1,after_count=1,
                  removed_count=1,added_count=1) for k in sorted(flags)]
 
 
@@ -164,3 +168,150 @@ def repeated_clock(a,b):
                 and re.search(r"\bс\s+"+stamp,b,re.I)
                 and re.search(r"\bдо\s+этого\s+времени\b",b,re.I)
                 and re.findall(r"\d+",_TIMES.sub("",a))==re.findall(r"\d+",_TIMES.sub("",b)))
+
+# Contrast checks for statements about the same thing. Where the participant
+# or base is unclear, surface a question instead of silently inferring a fact.
+_MOVES = (
+    (r"покупаем|купим|скупаем|выкупаем|выкупим|покупаю|куплю",
+     r"продаем|продадим|продаю|продам|реализуем"),
+    (r"дороже|выше|дольше|больше|быстрее|чаще|раньше|старше|лучше",
+     r"дешевле|ниже|короче|меньше|медленнее|реже|позже|младше|хуже"),
+    (r"принял[аи]?|согласил(?:ся|ась|ись)|одобрил[аи]?|подтвердил[аи]?|разрешил[аи]?",
+     r"отклонил[аи]?|отказал(?:ся|ась|ись)?|отверг(?:ла|ли)?|запретил[аи]?|опроверг(?:ла|ли)?"),
+    (r"возможно|наверное|вероятно|видимо|предполага[а-я]+|похоже|предположительно",
+     r"точно|безусловно|определенно|доказано|достоверно|несомненно"),
+)
+_MOVES = tuple(re.compile(r"\b("+a+r")\b|\b("+b+r")\b") for a,b in _MOVES)
+_AMOUNT = re.compile(r"(?<![\d:])\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3}){1,3}|\d{1,9})\b(?!:\d)")
+_FIRST = re.compile(r"\b(?:я\s+(?:об|вы)играл[а]?|(?:у\s+меня|меня)\s+(?:победил|обыграл|выиграл)[а]?|"
+                    r"(?:победил|обыграл|выиграл)[а]?\s+(?:у\s+)?меня|я\s+(?:победил|проиграл)[а]?)\b")
+_SIDE = re.compile(r"\b(?:входит|входят|включены?|включена|включено|оплачивается|оплачиваются|оплатить)\b")
+
+
+def _terms(text):
+    return {w[:5] for w in _WORD.findall(text) if len(w)>=4 and w not in _IGNORE}
+
+
+def _local_relations(s):
+    out=defaultdict(set)
+    # Discard repeated anchors. A reciprocal exchange across two separate
+    # clauses remains visible when the second predicate is omitted.
+    for sentence in re.split(r"[.!?;\n]+|,\s+(?:а|зато|но|тогда как)\s+",s):
+        nums=_AMOUNT.findall(sentence)
+        if len(nums)==1:
+            for term in _terms(sentence):
+                out[term].add("".join(nums[0].split()))
+    return out
+
+
+def _side(s):
+    out=defaultdict(set)
+    for part in _CLAUSE.split(s):
+        hits=list(_SIDE.finditer(part))
+        if len(hits)!=1:
+            continue
+        hit=hits[0]
+        if hit[0].startswith(("оплач","оплат")):
+            if "отдельно" not in part or "не " in part:
+                continue
+            included=False
+        else:
+            included=not part[:hit.start()].endswith("не ")
+        for term in _terms(part)-{hit[0][:5],"цену","цена","стои","стоим","отдел","тариф","пакет","сумму"}:
+            out[term].add(included)
+    return out
+
+
+def _opposed(a,b):
+    if not _terms(a) & _terms(b):
+        return
+    for i,pat in enumerate(_MOVES):
+        left,right=[{m.lastindex for m in pat.finditer(t)} for t in (a,b)]
+        if len(left)!=1 or len(right)!=1 or left==right:
+            continue
+        if i==1 and not all(re.search(r"\b(?:чем|сравнению|раз[аы]?|на)\b",t) for t in (a,b)):
+            continue
+        yield ("trade_direction","comparison_sign","response_status","stated_confidence")[i]
+    def outcome(t):
+        claims = _FIRST.findall(t)
+        if len(claims)==1:
+            return claims[0].startswith("я ") and "проиграл" not in claims[0]
+    if {outcome(a),outcome(b)}=={True,False}:
+        yield "outcome_role"
+
+
+def _conflicts(a,b):
+    if _swap(_local_relations(a),_local_relations(b)):
+        yield "amount_binding"
+    # Opposite placement of two surviving conditions cannot be inferred
+    # from the overall frequency of "only" or from the number of dates.
+    for pattern in [r"\b(до|после|перед)\s+([а-я]{4,})",r"\b(без|включая|кроме)\s+([а-я]{4,})"]:
+        left,right=defaultdict(set),defaultdict(set)
+        for mapping,s in [(left,a),(right,b)]:
+            for marker,key in re.findall(pattern,s):
+                mapping[key[:5]].add(marker)
+        if _swap(left,right):
+            yield "condition_binding"
+    x,y=_side(a),_side(b)
+    if any(len(x[k])==len(y[k])==1 and x[k]!=y[k] for k in x.keys()&y.keys()):
+        yield "fee_inclusion"
+
+
+def _complement(s):
+    # Only a single, unconditional percentage of the regular price.
+    if len(re.findall(r"\d+",s))!=1 or re.search(
+            r"\b(?:до|от|около|почти|более|примерно|аванс|доход|не|кешбэк|предоплат[а-я]*)\b",s):
+        return None
+    pct=re.search(r"\b(\d{1,2})\s*%",s)
+    if not pct or s.count("%")!=1:
+        return None
+    n=int(pct[1])
+    if re.search(r"\bскидк[аиуойе]+\s+\d{1,2}\s*%",s):
+        return (100-n,"discount")
+    if (re.search(r"\b(?:плат[яи][тме]+|платить|заплат[а-я]+|оплат[а-я]+)\b",s) and
+            re.search(r"%\s+(?:от\s+)?(?:обычной|полной|стандартной|исходной)\s+(?:цены|стоимости)\b",s)):
+        return (n,"paid")
+    return None
+
+
+def review_only(a,b,left,right):
+    """Narrow equivalences, never a permission to publish."""
+    if max(len(a),len(b))>_LIMIT:
+        return set()
+    a,b=[t.casefold().replace("ё","е") for t in (a,b)]
+    soft=set()
+    # Replacing a single separately paid service with an explicit exclusion
+    # can share a verb with other included services. Check both service keys
+    # and disallow any other change to the set of negations.
+    old_side,new_side=_side(a),_side(b)
+    if (re.search(r"\bоплачива(?:ется|ются)\s+отдельно\b",a)
+            and re.search(r"\bне\s+вход(?:ит|ят)\b",b)
+            and not re.search(r"\b(?:не|ни|нет|без)\b",a)
+            and len(re.findall(r"\b(?:не|ни|нет|без)\b",b))==1
+            and {k for k,v in old_side.items() if v=={False}}
+            and {k for k,v in old_side.items() if v=={False}}==
+                {k for k,v in new_side.items() if v=={False}}
+            and all(old_side[k]==new_side.get(k) for k in old_side)
+            and not any(len(v)>1 for v in new_side.values())):
+        soft.add("polarity")
+    # Pronoun in a fixed expression, not a counted item.
+    expr=r"\bодно (?:с другим|от другого|и то же)\b"
+    if (right["number_word"]-left["number_word"]==Counter({"1":1}) and
+            not left["number_word"]-right["number_word"]
+            and len(re.findall(expr,b))==len(re.findall(expr,a))+1):
+        soft.add("number_word")
+    first,last=_complement(a),_complement(b)
+    if (first and last and first[0]==last[0] and first[1]!=last[1] and
+            len(_terms(a)&_terms(b))>=2 and left["money"]==right["money"] and
+            all(sum(z["quantity"].values())==1 for z in (left,right)) and
+            all(all(not n or (k.startswith("role:") and k.endswith(":discount"))
+                    for k,n in z["commercial_term"].items()) for z in (left,right))):
+        soft.update(("quantity","commercial_term"))
+    # Identical local denominator is mandatory. A missing group still blocks.
+    for word,n in (("половина","50"),("четверть","25"),("пятая часть","20")):
+        m=re.search(r"\b"+word+r"\s+((?:этих\s+)?[а-я]{4,})\b",a)
+        if (m and re.search(r"\b"+n+r"\s*%\s+(?:из\s+)?"+re.escape(m[1])+r"\b",b)
+                and right["quantity"]-left["quantity"]==Counter({n+" %":1})
+                and not left["quantity"]-right["quantity"] and "%" not in a):
+            soft.add("quantity")
+    return soft

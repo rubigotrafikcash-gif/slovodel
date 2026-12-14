@@ -1,6 +1,6 @@
 """A8 deterministic *risk screening* of edits, not semantic equivalence.
 
-Rules 3.0 (Core 1.0.0) separate two severities:
+Rules 3.1 (Core 1.0.0) separate two severities:
 
 * ``blocker`` — a detected protected fact changed (amounts, numbers written in
   digits or words, codes, dates, weekdays/months, names, links, polarity or
@@ -27,7 +27,7 @@ from .meaning import changes as meaning_changes
 from .relations import changes as relation_changes
 from .modality import MAY, MUST, changes as modality_changes
 
-VERSION = "a8-rules-3.0"
+VERSION = "a8-rules-3.1"
 NUM = r"(?:\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,]\d+)?"
 URL = re.compile(r"(?i)(?<!\w)(?:https?://|www\.)[^\s<>\"'«»]+")
 EMAIL = re.compile(r"(?iu)(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zа-яё]{2,}")
@@ -857,6 +857,7 @@ def check(before: str, after: str, terms: tuple[str, ...] = ()) -> dict:
                 implicit |= {k for k in ('number', 'money', 'commercial_term', 'binding')
                             if inferred[k] == right[k]}
     from . import contrasts
+    implicit |= contrasts.review_only(before,after,left,right)
     if left['number']!=right['number'] and contrasts.repeated_clock(before,after):
         implicit.add("number")
     # A repeated owner of the form "у ...ия" can be the same -ий name.
