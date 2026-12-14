@@ -14,12 +14,17 @@ CASES=[
     ('round2', ROOT/'evals/v0100/gamma.json'),
     ('round2', ROOT/'evals/v0100/delta.json'),
     ('fresh', FOLDER/'holdout.json'),
+    ('reserve', FOLDER/'reserve.json'),
 ]
 DIGEST="ab11178c0638d0bc089f6b1d14ecc1716591377341339b847d4833060aa5cc38"
 
 
+FROZEN={"fresh": DIGEST, "reserve":"210afe241326afe3d960730f426e10524a238e59f6808ce7446cf81480d0e327"}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reserve-only", action="store_true")
     parser.add_argument("--skill",type=Path,default=ROOT/"skills/slovodel")
     parser.add_argument("--output",type=Path,required=True)
     opt=parser.parse_args()
@@ -28,8 +33,10 @@ def main():
     result={}
     index=0
     for group,path in CASES:
+        if opt.reserve_only and group!='reserve':
+            continue
         raw=path.read_bytes()
-        if group=="fresh" and hashlib.sha256(raw.replace(b"\r\n",b"\n")).hexdigest()!=DIGEST:
+        if group in FROZEN and hashlib.sha256(raw.replace(b"\r\n",b"\n")).hexdigest()!=FROZEN[group]:
             raise ValueError("FROZEN_SET_CHANGED")
         data=json.loads(raw)
         jobs,edits=[],[]

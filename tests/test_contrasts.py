@@ -33,7 +33,12 @@ class ContrastTests(unittest.TestCase):
         ]:
             with self.subTest(kind=kind,before=before):
                 self.assertIn(kind,[x["kind"] for x in check(before,after)["findings"]])
-                self.assertTrue(all(x['severity']=='review' for x in contrasts.findings(before,after)))
+                signals={x['kind']:x['severity'] for x in contrasts.findings(before,after)}
+                self.assertEqual('review',signals[kind])
+                if before.startswith('Север —'):
+                    self.assertEqual('blocker',signals['amount_binding'])
+                else:
+                    self.assertTrue(all(value=='review' for value in signals.values()))
 
     def test_no_new_signal(self):
         for a,b in [
