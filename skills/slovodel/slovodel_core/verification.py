@@ -56,9 +56,16 @@ def verify(report: dict, documents: dict[str, bytes], *, core_exit_code: int,
     demand(report.get('tool_version') == __version__, 'VERIFY_VERSION_MISMATCH')
     demand(report.get('publication_ready') is False)
     demand(report.get('workflow_schema_version') == '1.0.0')
+    brief = 'brief' in documents
+    demand(not brief or mode == 'create', 'VERIFY_INPUTS_INVALID')
+    demand(isinstance(report.get('steps_executed'), list))
+    demand(brief == ('screen_brief_facts' in report.get('steps_executed', [])),
+           'VERIFY_BRIEF_MISMATCH')
     decisions = {'audit': ('audit_only',), 'create': ('draft_requires_review',),
                  'rewrite': ('blocked', 'draft_requires_review'),
                  'compare': ('comparison_only',)}
+    if brief:
+        decisions['create'] = ('blocked', 'draft_requires_review')
     demand(report.get('decision') in decisions[mode])
     wanted_exit = 5 if report['decision'] == 'blocked' else 0
     demand(core_exit_code == wanted_exit, 'VERIFY_EXIT_CODE_MISMATCH')
@@ -81,7 +88,8 @@ def verify(report: dict, documents: dict[str, bytes], *, core_exit_code: int,
             instances.append(('analysis', value))
     for field in ('comparison', 'fact_guard'):
         value = report.get(field)
-        demand(value is None if single else isinstance(value, dict))
+        missing = single and not (field == 'fact_guard' and brief)
+        demand(value is None if missing else isinstance(value, dict))
         if value is not None:
             demand(value.get('tool_version') == __version__, 'VERIFY_VERSION_MISMATCH')
             if field == 'comparison':
@@ -89,8 +97,16 @@ def verify(report: dict, documents: dict[str, bytes], *, core_exit_code: int,
                 check_hash(value.get('after', {}).get('sha256'), 'after')
                 instances.append(('compare', value))
             else:
-                check_hash(value.get('source_sha256'), 'before')
-                check_hash(value.get('revision_sha256'), 'after')
+                check_hash(value.get('source_sha256'), 'brief' if brief else 'before')
+                check_hash(value.get('revision_sha256'), 'input' if brief else 'after')
+                if brief:
+                    demand(isinstance(value.get('findings'), list))
+                    demand(all(isinstance(f, dict) and f.get('severity') in ('review', 'blocker')
+                               for f in value['findings']))
+                    blocked = any(f['severity'] == 'blocker' for f in value['findings'])
+                    demand((value['decision'] == 'blocked') == blocked)
+                    demand((report['decision'] == 'blocked') == blocked)
+                    demand('BRIEF_REQUIRES_EDITOR_REVIEW' in report['warnings'])
                 demand(value.get('guard_version') == GUARD_VERSION, 'VERIFY_VERSION_MISMATCH')
                 demand(value.get('publish_ready') is False)
                 demand(value.get('semantic_equivalence') == 'not_verified')
@@ -139,6 +155,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description='Verify existing Core evidence, not editorial truth.')
     parser.add_argument('--report', required=True)
     parser.add_argument('--input')
+    parser.add_argument('--brief')
     parser.add_argument('--before')
     parser.add_argument('--after')
     parser.add_argument('--context-file')
@@ -149,7 +166,7 @@ def main() -> None:
     try:
         raw, report = _json(args.report)
         documents = {name: read_text(path)[0] for name, path in (
-            ('input', args.input), ('before', args.before), ('after', args.after),
+            ('input', args.input), ('brief', args.brief), ('before', args.before), ('after', args.after),
             ('context', args.context_file)) if path is not None}
         result = verify(report, documents, core_exit_code=args.core_exit_code,
                         schema_dir=Path(__file__).resolve().parents[1] / 'schemas',

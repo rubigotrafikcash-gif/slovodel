@@ -62,7 +62,7 @@ Hook не используется для исправления запуска 
 ```text
 python scripts/check_workflow.py --mode audit --input original.txt --output-dir check-1
 python scripts/check_workflow.py --mode rewrite --before original.txt --after revision.txt --output-dir check-1
-python scripts/check_workflow.py --mode create --input draft.txt --output-dir check-1
+python scripts/check_workflow.py --mode create --brief facts.txt --input draft.txt --output-dir check-1
 python scripts/check_workflow.py --mode compare --before a.txt --after b.txt --output-dir check-1
 ```
 
@@ -112,8 +112,8 @@ python skills/slovodel/scripts/workflow.py --mode rewrite --before original.txt 
 # Для согласованных обязательных выражений:
 python skills/slovodel/scripts/workflow.py --mode rewrite --before original.txt --after revision.txt --protected-file critical_terms.txt
 
-# CREATE: AI создаёт draft.txt по брифу; Core проверяет только структурные признаки
-python skills/slovodel/scripts/workflow.py --mode create --input draft.txt
+# CREATE с отдельным файлом исходных фактов
+python skills/slovodel/scripts/workflow.py --mode create --input draft.txt --brief facts.txt
 
 # COMPARE: два предоставленных текста, сопоставимые метрики, отдельные различия фактов
 python skills/slovodel/scripts/workflow.py --mode compare --before variant_a.txt --after variant_b.txt
@@ -127,7 +127,7 @@ python skills/slovodel/scripts/workflow.py --mode compare --before variant_a.txt
 |---|---|---|---|---|
 | `audit` | Качественная диагностика **без** переписывания | `analyze_input` | `audit_only` | Диагностика, рекомендации; «Измерено» только по исполненному анализу |
 | `rewrite` | Новую версию **после** анализа оригинала | `analyze_original → check_agent_edit_facts → analyze_agent_revision → compare_reproducible_metrics` | `blocked` либо `draft_requires_review` | Текст/черновик, необходимые подтверждения; объяснение правок — по запросу и контракту SKILL.md |
-| `create` | Черновик из брифа | `analyze_agent_draft` | `draft_requires_review` | Черновик/текст и пробелы брифа, **без** «Что изменено» |
+| `create` | Черновик и исходные факты при наличии | `analyze_agent_draft`, с `--brief` также `screen_brief_facts` | `draft_requires_review` либо `blocked` | Черновик/текст и пробелы брифа, **без** «Что изменено» |
 | `compare` | Качественное сопоставление двух заданных версий | `analyze_first → analyze_second → compare_reproducible_metrics → screen_fact_differences` | `comparison_only` | Различия по смыслу, фактам и замеренным метрикам, не третью редакцию |
 
 В `rewrite` шаг «AI редактирует» **происходит снаружи** исполняемого Python workflow, между предварительным анализом и A8, поэтому `steps_executed` содержит только реально выполненные **Core** шаги. Это не означает, что Python умеет писать текст. Отдельный `--mode audit` перед правкой нужен, только если метрики оригинала нужны для плана редактуры; иначе достаточно одного `--mode rewrite`, а отдельный `validate.py` не запускается (A8 уже внутри). Нельзя утверждать, что вызов автоматически направляет AI.
@@ -146,8 +146,8 @@ python scripts/workflow.py --mode rewrite --before original.txt --after revision
 python scripts/verify_workflow.py --report core.json --before original.txt --after revision.txt --core-exit-code 0 --output verification.json
 ```
 
-Для audit/create передавай `--input`. Если Core использовал `--context-file`,
-передай тот же файл помощнику. Код 5 у rewrite с `blocked` — допустимое
+Для audit/create передавай `--input`. Для create с фактами повтори `--brief facts.txt` при отдельной проверке отчёта. Без брифа доступна только проверка черновика. За исходные факты бери только независимый источник, см. [сверку](semantic-review.md). Если Core использовал `--context-file`,
+передай тот же файл помощнику. Код 5 у rewrite или create с брифом и `blocked` — допустимое
 машинное свидетельство; передай именно 5. Успех помощника означает целостность
 свидетельства, не разрешение на публикацию. Помощник не переписывает Core JSON.
 Повторный `--output` не перезаписывает существующий файл. Код ошибки помощника — 6.

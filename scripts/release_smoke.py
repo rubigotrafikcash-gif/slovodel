@@ -26,6 +26,7 @@ REQUIRED = (
     "scripts/compare.py", "scripts/validate.py", "scripts/build_reference.py",
     "slovodel_core/__init__.py", "slovodel_core/workflow.py",
     "slovodel_core/metrics.py", "slovodel_core/fact_guard.py",
+    "slovodel_core/frames.py", "slovodel_core/meaning.py", "slovodel_core/relations.py",
     "slovodel_core/context.py", "slovodel_core/equivalence.py",
     "scripts/verify_workflow.py", "slovodel_core/verification.py", "slovodel_core/modality.py",
     "scripts/check_workflow.py", "scripts/check_workflow.ps1", "slovodel_core/checked_workflow.py",
@@ -127,6 +128,8 @@ def run_cli(skill: Path, outside: Path, mode: str, **paths: str) -> dict:
         raise AssertionError("PORTABLE_AUDIT_FAILED")
     if mode == "create" and data["post_analysis"]["mode"] != "audit":
         raise AssertionError("PORTABLE_CREATE_FAILED")
+    if "brief" in paths and (not data["fact_guard"] or "screen_brief_facts" not in data["steps_executed"]):
+        raise AssertionError("PORTABLE_BRIEF_FAILED")
     return {"mode": mode, "exit_code": result.returncode, "decision": data["decision"]}
 
 
@@ -148,6 +151,8 @@ def install_smoke(source: Path, prefix: Path, kind: str) -> dict:
          run_cli(location, work, "create", input=str(original)),
          run_cli(location, work, "compare", before=str(original),
                  after=str(revised))]
+    # Exercise the optional source path even under -I with no installation.
+    run_cli(location, work, "create", input=str(original), brief=str(original))
     # A text-only agent still gets all the prose files when Python is absent.
     if "При отсутствии Python" not in (location / "SKILL.md").read_text(encoding="utf-8"):
         raise AssertionError("TEXT_ONLY_FALLBACK_UNDOCUMENTED")

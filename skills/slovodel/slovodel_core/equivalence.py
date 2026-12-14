@@ -106,7 +106,15 @@ def paired_names(before, after, person):
     replacements=[{},{}]
     def variants(raw):
         words=raw.split(); choices=[[w,w[:-2]] if len(w)>=7 and w.endswith('ом') else [w] for w in words]
-        return {' '.join(sorted((x,y))) for x in choices[0] for y in choices[1]}
+        forms = {' '.join(sorted((x,y))) for x in choices[0] for y in choices[1]}
+        # A feminine surname in -овой/-евой/-иной and a matching inflected
+        # first name. Only a paired complete name can support normalization.
+        for first,last in (words, words[::-1]):
+            if last.endswith(("овой","евой","иной")) and first.endswith(("ы","и")):
+                endings = ("а",) if first.endswith("ы") else ("а","я")
+                for end in endings:
+                    forms.add(" ".join(sorted((first[:-1]+end,last[:-2]+"а"))))
+        return forms
     lookup={}
     for b in {m.group() for m in spans[1]}:
         for key in variants(b): lookup.setdefault(key,set()).add(b)

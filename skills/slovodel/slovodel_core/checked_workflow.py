@@ -25,7 +25,7 @@ def word_count(text: str) -> int:
 def main() -> None:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode',required=True,choices=('audit','rewrite','create','compare'))
-    for flag in ('input','before','after','context-file','protected-file','reference'):
+    for flag in ('input','brief','before','after','context-file','protected-file','reference'):
         parser.add_argument('--'+flag)
     parser.add_argument('--morphology',action='store_true')
     parser.add_argument('--require-schema',action='store_true')
@@ -50,7 +50,7 @@ def main() -> None:
         raise SystemExit(4) from None
     skill=Path(__file__).resolve().parents[1]
     command=[sys.executable,str(skill/'scripts/workflow.py'),'--mode',args.mode]
-    for name in ('input','before','after','context_file','protected_file','reference'):
+    for name in ('input','brief','before','after','context_file','protected_file','reference'):
         value=getattr(args,name)
         if value is not None:command.extend(('--'+name.replace('_','-'),value))
     if args.morphology:command.append('--morphology')
@@ -70,7 +70,7 @@ def main() -> None:
         else:
             report=json.loads(proc.stdout.decode('utf-8-sig'))
             documents={k:read_text(v)[0] for k,v in (
-                ('input',args.input),('before',args.before),('after',args.after),
+                ('input',args.input),('brief',args.brief),('before',args.before),('after',args.after),
                 ('context',args.context_file)) if v is not None}
             checked=verify(report,documents,core_exit_code=proc.returncode,
                            schema_dir=skill/'schemas',require_schema=args.require_schema)

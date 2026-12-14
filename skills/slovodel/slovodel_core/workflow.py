@@ -35,6 +35,7 @@ def guard_report(
 
 def build(
     mode: str, *, input_doc: tuple[bytes, str] | None = None,
+    brief_doc: tuple[bytes, str] | None = None,
     before_doc: tuple[bytes, str] | None = None,
     after_doc: tuple[bytes, str] | None = None,
     reference: tuple[dict, str] | None = None,
@@ -43,6 +44,8 @@ def build(
     protected_terms: tuple[str, ...] = (),
     context_doc: tuple[bytes, str] | None = None,
 ) -> dict:
+    if brief_doc is not None and (mode != "create" or not brief_doc[1].strip()):
+        raise ValueError("BRIEF_REQUIRES_CREATE_AND_CONTENT")
     if context_doc is not None and mode not in ('rewrite', 'compare'):
         raise ValueError('CONTEXT_REQUIRES_TWO_TEXT_MODE')
     if mode not in MODES:
@@ -96,7 +99,17 @@ def build(
         report["decision"] = "draft_requires_review"
         if PLACEHOLDER.search(single[1]):
             warnings.append("UNRESOLVED_PLACEHOLDER_DETECTED")
-        warnings.append("BRIEF_FACTS_NOT_AUTOMATICALLY_VERIFIED")
+        if brief_doc is None:
+            warnings.append("BRIEF_FACTS_NOT_AUTOMATICALLY_VERIFIED")
+        else:
+            report["fact_guard"] = guard = guard_report(brief_doc, single, ())
+            steps.append("screen_brief_facts")
+            warnings.append("BRIEF_REQUIRES_EDITOR_REVIEW")
+            if guard["decision"] == "blocked":
+                report["decision"] = "blocked"
+                warnings.append("PUBLICATION_BLOCKED_BY_FACT_GUARD")
+            if any(f["severity"] == "review" for f in guard["findings"]):
+                warnings.append("FACT_GUARD_REVIEW_ITEMS")
     elif mode == "rewrite":
         report["pre_analysis"] = run_audit(first)
         guard = guard_report(first, second, protected_terms)
